@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>True Face</title>
+<meta name="description" content="See your face the way other people see it. A live un-mirrored camera view.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪞</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #e6ecee;
+    --panel: #f6f9fa;
+    --ink: #16232c;
+    --muted: #55656e;
+    --line: #b9c6cb;
+    --accent: #1f6f6b;
+    --accent-ink: #ffffff;
+    --font: "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    line-height: 1.5;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header, main, footer { width: 100%; max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+  header { padding-top: 36px; padding-bottom: 20px; }
+  h1 {
+    font-size: clamp(2.4rem, 7vw, 4.5rem);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-weight: 800;
+    margin: 0 0 12px;
+  }
+  header p { margin: 0; max-width: 52ch; color: var(--muted); font-size: 1.05rem; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 22px 0 20px; }
+  button {
+    font: inherit; font-weight: 600; cursor: pointer;
+    border: 1.5px solid var(--ink); background: transparent; color: var(--ink);
+    padding: 10px 18px; border-radius: 999px;
+  }
+  button:hover { background: rgba(22,35,44,.07); }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button.primary:hover { background: #185a57; }
+  button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+  .seg { display: inline-flex; gap: 6px; }
+
+  .stage { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .stage.single { grid-template-columns: 1fr; max-width: 640px; margin: 0 auto; }
+  .stage.single .pane.mirror { display: none; }
+
+  .pane { background: var(--panel); border: 1.5px solid var(--line); border-radius: 18px; overflow: hidden; }
+  .pane.true { border-color: var(--accent); border-width: 2.5px; }
+  .frame { position: relative; aspect-ratio: 4 / 3; background: #cfd9dd; }
+  video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pane.mirror video { transform: scaleX(-1); }
+  .placeholder {
+    position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+    padding: 24px; color: var(--muted); font-size: .98rem;
+  }
+  .live .placeholder { display: none; }
+  .caption { padding: 14px 18px 16px; }
+  .caption strong { display: block; font-size: 1.1rem; letter-spacing: -0.01em; }
+  .caption span { color: var(--muted); font-size: .95rem; }
+
+  #msg { min-height: 1.5em; margin: 16px 0 0; color: #9b2c2c; font-weight: 600; }
+  .note { margin: 28px 0 0; max-width: 62ch; color: var(--muted); }
+  .note b { color: var(--ink); }
+  footer { padding-top: 28px; padding-bottom: 32px; color: var(--muted); font-size: .9rem; margin-top: auto; }
+
+  @media (max-width: 720px) {
+    .stage { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>True Face</h1>
+  <p>A mirror flips you left to right. A camera photo doesn't. This shows the live view other people actually see when they look at you.</p>
+</header>
+
+<main>
+  <div class="controls">
+    <button id="start" class="primary">Start camera</button>
+    <button id="stop" hidden>Stop camera</button>
+    <div class="seg" role="group" aria-label="Layout">
+      <button id="both" aria-pressed="true">Compare both</button>
+      <button id="onlyTrue" aria-pressed="false">True view only</button>
+    </div>
+  </div>
+
+  <div id="stage" class="stage">
+    <section class="pane mirror" aria-label="Mirror view">
+      <div class="frame" id="frameMirror">
+        <video id="vMirror" autoplay playsinline muted></video>
+        <div class="placeholder">Camera is off</div>
+      </div>
+      <div class="caption">
+        <strong>Mirror view</strong>
+        <span>What you see every day. Flipped.</span>
+      </div>
+    </section>
+
+    <section class="pane true" aria-label="True view">
+      <div class="frame" id="frameTrue">
+        <video id="vTrue" autoplay playsinline muted></video>
+        <div class="placeholder">Camera is off</div>
+      </div>
+      <div class="caption">
+        <strong>True view</strong>
+        <span>What everyone else sees.</span>
+      </div>
+    </section>
+  </div>
+
+  <p id="msg" role="status" aria-live="polite"></p>
+
+  <p class="note">
+    <b>Why your face looks "off" here:</b> your face isn't perfectly symmetrical, and you're used to the flipped version. In the true view, your parting, dimples and crooked smile sit on the opposite side from what you expect.
+  </p>
+</main>
+
+<footer>Your video stays in your browser. Nothing is recorded or uploaded.</footer>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const vMirror = $("vMirror"), vTrue = $("vTrue");
+  const startBtn = $("start"), stopBtn = $("stop");
+  const msg = $("msg"), stage = $("stage");
+  let stream = null;
+
+  function setLive(on) {
+    $("frameMirror").classList.toggle("live", on);
+    $("frameTrue").classList.toggle("live", on);
+    startBtn.hidden = on;
+    stopBtn.hidden = !on;
+  }
+
+  async function startCamera() {
+    msg.textContent = "";
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      msg.textContent = "This browser can't access the camera. Open the site over https in a current browser.";
+      return;
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 } },
+        audio: false
+      });
+      vMirror.srcObject = stream;
+      vTrue.srcObject = stream;
+      setLive(true);
+    } catch (err) {
+      if (err.name === "NotAllowedError") {
+        msg.textContent = "Camera access was blocked. Allow it in your browser's site settings, then press Start camera.";
+      } else if (err.name === "NotFoundError") {
+        msg.textContent = "No camera found on this device.";
+      } else {
+        msg.textContent = "Couldn't start the camera: " + err.message;
+      }
+    }
+  }
+
+  function stopCamera() {
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    stream = null;
+    vMirror.srcObject = null;
+    vTrue.srcObject = null;
+    setLive(false);
+  }
+
+  function setLayout(single) {
+    stage.classList.toggle("single", single);
+    $("both").setAttribute("aria-pressed", String(!single));
+    $("onlyTrue").setAttribute("aria-pressed", String(single));
+  }
+
+  startBtn.addEventListener("click", startCamera);
+  stopBtn.addEventListener("click", stopCamera);
+  $("both").addEventListener("click", () => setLayout(false));
+  $("onlyTrue").addEventListener("click", () => setLayout(true));
+</script>
+</body>
+</html>
